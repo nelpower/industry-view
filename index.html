@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'self';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;object-src 'none';base-uri 'none';form-action 'none'">
+<title>私人看板</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182a47;background:#111f3c;font:15px/1.6 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;display:grid;place-items:center;min-height:100vh;min-height:100svh}
+.bg{position:fixed;inset:0;background:radial-gradient(ellipse at 20% 12%,#203d76,transparent 55%),radial-gradient(ellipse at 90% 92%,#243462,transparent 60%);overflow:hidden;pointer-events:none}.bg:before{content:"";position:absolute;inset:0;opacity:.17;background-image:linear-gradient(to right,#849dd84a 1px,transparent 1px),linear-gradient(#849dd84a 1px,transparent 1px);background-size:60px 60px;mask-image:linear-gradient(20deg,black,transparent 52%,black)}
+.bg svg{position:absolute;left:0;top:0;height:100%;width:100%}
+main{position:relative;background:white;padding:38px 38px 26px;width:min(410px,calc(100vw - 34px));border-radius:20px;box-shadow:0 20px 80px #07112b59}
+.logo{background:#3358db;display:inline-flex;padding:11px;border-radius:13px}h1{font-size:25px;margin:15px 0 2px}p{margin:0;color:#69758b;font-size:14px}label{display:block;margin:22px 0 7px;font-weight:600;font-size:13px}input,button{width:100%;padding:12px 13px;font-size:16px;font-family:inherit;border-radius:9px}input{border:1px solid #cdd6e7;color:#182a47;outline-offset:3px;outline-color:#4669dd;background:#fbfcff}button{margin-top:16px;border:0;color:white;background:#3459dc;cursor:pointer;font-weight:600}button:hover{background:#2649c1}button:disabled{opacity:.68;cursor:progress}#err{color:#ad2936;min-height:24px;font-size:13px;margin:5px 0 0}small{display:flex;align-items:center;color:#66758d;gap:6px;font-size:12px;margin-top:4px;border-top:1px solid #e4e8f0;padding-top:16px}@media(max-width:460px){main{padding:29px 23px 23px}}
+</style></head>
+<body><div class="bg"><svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true"><g stroke-width="1.5" stroke="#8aaaff" opacity=".32"><path d="M-40 678 128 480 242 534 386 375 593 453 925 474 1119 248 1227 392 1490 125"/><path d="M-55 577 115 677 320 580 420 634 557 412 918 455 1041 402 1190 547 1479 382" opacity=".4"/></g><g fill="#829fea" stroke="#1e3664" stroke-width="3"><circle cx="128" cy="480" r="6"/><circle cx="242" cy="534" r="6"/><circle cx="386" cy="375" r="6"/><circle cx="1119" cy="248" r="6"/><circle cx="1227" cy="392" r="6"/></g></svg></div>
+<main><div class="logo"><svg viewBox="0 0 38 38" width="27" height="27"><path d="m2 24 17 9 17-9v5l-17 9L2 29Z" fill="#98acfe"/><path d="m2 15 17 9 17-9v5l-17 9L2 20Z" fill="#c2ceff"/><path d="m2 10 17-9 17 9-17 9Z" fill="white"/><path d="m14 10 5-2.7 5 2.7-5 2.6Z" fill="#4762df"/></svg></div>
+<h1>解锁私人看板</h1><p>输入保存在本机的口令，查看月度跟踪。</p>
+<form id="open" autocomplete="off"><label for="pw">看板口令</label><input id="pw" type="password" required maxlength="180" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="粘贴口令"><button id="unlock" type="submit">解锁看板</button><div id="err" role="alert"></div></form><small><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>在本机浏览器解密，刷新页面后重新锁定</small></main>
+<script>
+(()=>{const by=id=>document.getElementById(id),form=by('open'),btn=by('unlock'),tip=by('err'),field=by('pw'),utf=new TextEncoder();
+form.addEventListener('submit',async e=>{
+ e.preventDefault();if(btn.disabled)return;
+ tip.textContent='';btn.disabled=true;btn.textContent='正在解锁…';
+ try{
+ const res=await fetch('./vault.bin',{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+ if(!res.ok)throw Error('load');
+ const pack=new Uint8Array(await res.arrayBuffer());
+ if(pack.length<55||new TextDecoder().decode(pack.slice(0,4))!=='NV01')throw Error('load');
+ const material=await crypto.subtle.importKey('raw',utf.encode(field.value.trim()),'PBKDF2',false,['deriveKey']);field.value='';
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:pack.slice(4,20),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+ const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:pack.slice(20,32),additionalData:pack.slice(0,32)},key,pack.slice(32));
+ document.open();document.write(new TextDecoder('utf-8',{fatal:true}).decode(html));document.close()
+ }catch(error){tip.textContent=error.name==='OperationError'?'口令不正确或数据已损坏，请重试。':'加载失败，请检查网络连接后重试。';btn.disabled=false;btn.textContent='解锁看板';field.focus()}
+});})();
+</script></body></html>
